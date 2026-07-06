@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>10秒勝負</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy-deep:#0c1530;
+    --navy:#16213e;
+    --navy-light:#233258;
+    --gold:#e8b86d;
+    --gold-bright:#f6d38f;
+    --red:#c8323a;
+    --red-bright:#e2555c;
+    --cream:#f2e9d8;
+    --ink:#1a1611;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:
+      radial-gradient(ellipse at 50% -10%, #1c2a52 0%, var(--navy-deep) 55%, #070c1c 100%);
+    color:var(--cream);
+    font-family:'Zen Kaku Gothic New', sans-serif;
+    overflow:hidden;
+  }
+  #app{
+    position:relative;
+    max-width:480px;
+    margin:0 auto;
+    min-height:100dvh;
+    height:100dvh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:flex-start;
+    padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+    overflow:hidden;
+  }
+  /* ambient sparks */
+  .spark{
+    position:absolute; border-radius:50%;
+    background:var(--gold); opacity:0.35;
+    filter:blur(1px);
+    animation:float 6s ease-in-out infinite;
+    pointer-events:none;
+  }
+  @keyframes float{
+    0%,100%{ transform:translateY(0); opacity:0.15; }
+    50%{ transform:translateY(-18px); opacity:0.5; }
+  }
+
+  .screen{
+    width:100%;
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    animation:fadeIn .5s ease both;
+  }
+  .screen.active{ display:flex; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+
+  .eyebrow{
+    font-size:12px;
+    letter-spacing:.35em;
+    color:var(--gold);
+    margin-bottom:6px;
+    font-weight:500;
+  }
+  h1.title{
+    font-family:'Shippori Mincho', serif;
+    font-size:40px;
+    line-height:1.25;
+    margin:0 0 4px;
+    color:var(--cream);
+    text-shadow:0 0 18px rgba(232,184,109,0.35);
+    text-align:center;
+    writing-mode: horizontal-tb;
+    letter-spacing:.06em;
+  }
+  .sub{
+    font-size:13px;
+    color:#b9c2d8;
+    text-align:center;
+    margin-bottom:28px;
+    line-height:1.7;
+  }
+
+  /* --- player count picker --- */
+  .count-row{
+    display:flex; gap:12px; margin-bottom:34px;
+  }
+  .count-btn{
+    width:56px; height:56px;
+    border-radius:50%;
+    border:2px solid var(--gold);
+    background:transparent;
+    color:var(--gold);
+    font-family:'Shippori Mincho', serif;
+    font-size:22px;
+    display:flex; align-items:center; justify-content:center;
+    transition:.2s;
+  }
+  .count-btn.selected{
+    background:var(--gold);
+    color:var(--navy-deep);
+    box-shadow:0 0 20px rgba(232,184,109,.6);
+  }
+  .count-label{ font-size:11px; color:#8f9ab5; margin-top:-24px; margin-bottom:34px;}
+  @keyframes shake{
+    0%,100%{ transform:translateX(0); }
+    20%{ transform:translateX(-8px); }
+    40%{ transform:translateX(8px); }
+    60%{ transform:translateX(-6px); }
+    80%{ transform:translateX(6px); }
+  }
+
+  .primary-btn{
+    width:100%;
+    max-width:280px;
+    padding:16px 0;
+    border-radius:999px;
+    border:none;
+    background:linear-gradient(180deg, var(--red-bright), var(--red));
+    color:var(--cream);
+    font-family:'Zen Kaku Gothic New', sans-serif;
+    font-weight:900;
+    font-size:17px;
+    letter-spacing:.08em;
+    box-shadow:0 6px 0 #7e1e23, 0 10px 20px rgba(0,0,0,.4);
+    transition:transform .08s ease;
+  }
+  .primary-btn:active{ transform:translateY(4px); box-shadow:0 2px 0 #7e1e23; }
+  .ghost-btn{
+    margin-top:16px;
+    background:transparent;
+    border:1px solid #4a5578;
+    color:#c7cee2;
+    padding:11px 24px;
+    border-radius:999px;
+    font-size:13px;
+  }
+
+  /* --- turn screen --- */
+  .turn-eyebrow{
+    font-size:13px; color:#a9b3cc; letter-spacing:.2em; margin-bottom:2px;
+  }
+  .turn-name{
+    font-family:'Shippori Mincho', serif;
+    font-size:30px;
+    margin:0 0 30px;
+    color:var(--gold-bright);
+  }
+
+  /* lantern (signature element) */
+  .lantern-wrap{
+    position:relative;
+    width:220px; height:220px;
+    margin:6px 0 30px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .lantern-glow{
+    position:absolute; inset:-30px;
+    border-radius:50%;
+    background:radial-gradient(circle, rgba(232,184,109,0.45) 0%, rgba(232,184,109,0) 70%);
+    animation:pulseGlow 2.6s ease-in-out infinite;
+  }
+  .lantern-glow.running{ animation-duration:1s; }
+  @keyframes pulseGlow{
+    0%,100%{ transform:scale(0.92); opacity:.7; }
+    50%{ transform:scale(1.05); opacity:1; }
+  }
+  .lantern-cap{
+    position:absolute; top:-6px; width:64px; height:14px;
+    background:var(--gold); border-radius:6px 6px 0 0;
+    box-shadow:0 -6px 0 -2px #8a6329;
+  }
+  .lantern{
+    position:relative;
+    width:190px; height:190px;
+    border-radius:50% 50% 46% 46% / 55% 55% 45% 45%;
+    background:radial-gradient(circle at 50% 38%, #e2555c 0%, #c8323a 55%, #8f2027 100%);
+    border:3px solid var(--gold);
+    box-shadow: inset 0 0 30px rgba(0,0,0,.35), 0 0 40px rgba(232,184,109,.25);
+    display:flex; align-items:center; justify-content:center;
+    color:var(--gold-bright);
+    font-family:'Zen Kaku Gothic New', sans-serif;
+    font-weight:900;
+    font-size:22px;
+    letter-spacing:.05em;
+    cursor:pointer;
+    user-select:none;
+    transition:transform .1s ease, box-shadow .3s ease;
+  }
+  .lantern::before, .lantern::after{
+    content:'';
+    position:absolute; top:8px; bottom:8px; width:2px;
+    background:rgba(0,0,0,0.18);
+  }
+  .lantern::before{ left:34%; }
+  .lantern::after{ right:34%; }
+  .lantern:active{ transform:scale(0.96); }
+  .lantern.running{
+    background:radial-gradient(circle at 50% 38%, #f6d38f 0%, #e8b86d 55%, #b9863f 100%);
+    color:var(--navy-deep);
+    box-shadow: inset 0 0 30px rgba(0,0,0,.25), 0 0 55px rgba(232,184,109,.55);
+  }
+
+  .turn-hint{
+    font-size:12px; color:#93a0bf; text-align:center; line-height:1.8; max-width:260px;
+  }
+
+  /* --- per-turn result --- */
+  .result-card{
+    background:var(--navy-light);
+    border:1px solid rgba(232,184,109,.3);
+    border-radius:18px;
+    padding:28px 20px;
+    width:100%;
+    max-width:300px;
+    text-align:center;
+    margin-bottom:26px;
+    box-shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  .result-name{ font-size:13px; color:#aab4cf; margin-bottom:10px; letter-spacing:.1em;}
+  .digital{
+    font-family:'DotGothic16', monospace;
+    font-size:44px;
+    color:var(--gold-bright);
+    text-shadow:0 0 14px rgba(232,184,109,.6);
+    letter-spacing:.03em;
+    animation:flipIn .45s ease both;
+  }
+  @keyframes flipIn{
+    from{ transform:rotateX(90deg); opacity:0; }
+    to{ transform:rotateX(0); opacity:1; }
+  }
+  .digital-unit{ font-size:16px; color:#c7cee2; margin-left:4px; font-family:'Zen Kaku Gothic New',sans-serif;}
+  .diff-text{ font-size:12px; color:#93a0bf; margin-top:12px;}
+  .diff-text b{ color:var(--gold); font-weight:700;}
+
+  /* --- final ranking --- */
+  .rank-list{ width:100%; max-width:320px; margin-bottom:26px; }
+  .rank-item{
+    display:flex; align-items:center; gap:12px;
+    background:var(--navy-light);
+    border:1px solid rgba(232,184,109,.18);
+    border-radius:14px;
+    padding:12px 16px;
+    margin-bottom:10px;
+  }
+  .rank-item.winner{
+    border-color:var(--gold);
+    background:linear-gradient(180deg, #2a3862, var(--navy-light));
+    box-shadow:0 0 22px rgba(232,184,109,.3);
+  }
+  .rank-num{
+    font-family:'Shippori Mincho', serif;
+    font-size:20px;
+    color:var(--gold);
+    width:26px; text-align:center;
+    flex-shrink:0;
+  }
+  .rank-info{ flex:1; }
+  .rank-info .name{ font-size:13px; color:#dfe4f2; margin-bottom:2px;}
+  .rank-info .time{ font-family:'DotGothic16',monospace; font-size:18px; color:var(--gold-bright);}
+  .rank-diff{ font-size:11px; color:#8f9ab5; text-align:right; min-width:64px;}
+  .crown{ font-size:18px; }
+
+  .final-title{
+    font-family:'Shippori Mincho', serif;
+    font-size:26px;
+    color:var(--gold-bright);
+    margin:4px 0 4px;
+    text-align:center;
+  }
+  .final-sub{
+    font-size:12px; color:#93a0bf; margin-bottom:22px; text-align:center;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== 開始画面 ===== -->
+  <div class="screen active" id="screen-title">
+    <h1 class="title">10秒勝負</h1>
+    <p class="sub">目を閉じて、心の中で数える十秒。<br>ボタンを押してから押すまで ── <br>誰が一番「ぴったり10秒」に近づけるか。</p>
+
+    <div class="count-row" id="countRow"></div>
+    <div class="count-label">あそぶ人数をえらぶ</div>
+
+    <button class="primary-btn" id="startGameBtn">はじめる</button>
+  </div>
+
+  <!-- ===== ターン画面 ===== -->
+  <div class="screen" id="screen-turn">
+    <div class="turn-eyebrow">ただいまの番</div>
+    <div class="turn-name" id="turnPlayerName">プレイヤー1</div>
+
+    <div class="lantern-wrap">
+      <div class="lantern-glow" id="lanternGlow"></div>
+      <div class="lantern-cap"></div>
+      <div class="lantern" id="lanternBtn">スタート</div>
+    </div>
+
+    <p class="turn-hint" id="turnHint">提灯をタップして計測開始。<br>10秒だと思ったら、もう一度タップ</p>
+  </div>
+
+  <!-- ===== ターン結果画面 ===== -->
+  <div class="screen" id="screen-turnresult">
+    <div class="turn-eyebrow" id="resultEyebrow">記録</div>
+    <div class="result-card">
+      <div class="result-name" id="resultName">プレイヤー1</div>
+      <div><span class="digital" id="resultTime">0.000</span><span class="digital-unit">秒</span></div>
+      <div class="diff-text">十秒との差　<b id="resultDiff">0.000秒</b></div>
+    </div>
+    <button class="primary-btn" id="nextTurnBtn">次へ</button>
+  </div>
+
+  <!-- ===== 最終結果画面 ===== -->
+  <div class="screen" id="screen-final">
+    <div class="eyebrow">結 果 発 表</div>
+    <div class="final-title">10秒に一番近かったのは？</div>
+    <div class="final-sub">誤差が小さい順にならんでいます</div>
+    <div class="rank-list" id="rankList"></div>
+    <button class="primary-btn" id="replayBtn">もう一度あそぶ</button>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- 状態 ----------
+  var state = {
+    playerCount: null,
+    currentIndex: 0,
+    timerRunning: false,
+    startTime: 0,
+    results: [] // {index, elapsedMs, diffMs}
+  };
+
+  // ---------- 要素取得 ----------
+  var screens = {
+    title: document.getElementById('screen-title'),
+    turn: document.getElementById('screen-turn'),
+    turnresult: document.getElementById('screen-turnresult'),
+    final: document.getElementById('screen-final')
+  };
+  function showScreen(name){
+    Object.keys(screens).forEach(function(k){
+      screens[k].classList.toggle('active', k === name);
+    });
+  }
+
+  // ---------- 人数選択 ----------
+  var countRow = document.getElementById('countRow');
+  [1,2,3,4].forEach(function(n){
+    var b = document.createElement('button');
+    b.className = 'count-btn';
+    b.textContent = n;
+    b.setAttribute('data-count', n);
+    b.addEventListener('click', function(){
+      state.playerCount = n;
+      Array.prototype.forEach.call(countRow.children, function(c){
+        c.classList.remove('selected');
+      });
+      b.classList.add('selected');
+    });
+    countRow.appendChild(b);
+  });
+
+  document.getElementById('startGameBtn').addEventListener('click', function(){
+    if(!state.playerCount){
+      // デフォルトで2人を選択したことにする、が明示選択を促す
+      var firstBtn = countRow.querySelector('[data-count="2"]');
+      firstBtn.classList.add('selected');
+      state.playerCount = 2;
+      return; // 一度目のタップでは選択のみ促し、二度目で開始
+    }
+    state.currentIndex = 0;
+    state.results = [];
+    beginTurn();
+  });
+
+  // ---------- ターン処理 ----------
+  var lanternBtn = document.getElementById('lanternBtn');
+  var lanternGlow = document.getElementById('lanternGlow');
+  var turnHint = document.getElementById('turnHint');
+
+  function beginTurn(){
+    state.timerRunning = false;
+    lanternBtn.textContent = 'スタート';
+    lanternBtn.classList.remove('running');
+    lanternGlow.classList.remove('running');
+    turnHint.innerHTML = '提灯をタップして計測開始。<br>10秒だと思ったら、もう一度タップ。';
+    document.getElementById('turnPlayerName').textContent = 'プレイヤー' + (state.currentIndex + 1);
+    showScreen('turn');
+  }
+
+  lanternBtn.addEventListener('click', function(){
+    if(!state.timerRunning){
+      // 計測開始
+      state.timerRunning = true;
+      state.startTime = performance.now();
+      lanternBtn.textContent = 'ストップ';
+      lanternBtn.classList.add('running');
+      lanternGlow.classList.add('running');
+      turnHint.textContent = '心の中で十秒を数えたら、もう一度タップ。';
+    } else {
+      // 計測終了
+      state.timerRunning = false;
+      var elapsed = performance.now() - state.startTime; // ms
+      var diff = Math.abs(elapsed - 10000);
+      state.results.push({
+        index: state.currentIndex,
+        elapsedMs: elapsed,
+        diffMs: diff
+      });
+      showTurnResult(elapsed, diff);
+    }
+  });
+
+  // ---------- ターン結果表示 ----------
+  function formatSeconds(ms){
+    // 秒単位、小数点以下3桁(ミリ秒相当)まで表示
+    return (ms / 1000).toFixed(3);
+  }
+
+  function showTurnResult(elapsed, diff){
+    document.getElementById('resultName').textContent = 'プレイヤー' + (state.currentIndex + 1) + ' の記録';
+    var timeEl = document.getElementById('resultTime');
+    timeEl.style.animation = 'none';
+    void timeEl.offsetWidth; // reflow でアニメーション再生
+    timeEl.style.animation = null;
+    timeEl.textContent = formatSeconds(elapsed);
+    document.getElementById('resultDiff').textContent = formatSeconds(diff) + '秒';
+
+    var nextBtn = document.getElementById('nextTurnBtn');
+    var isLast = (state.currentIndex + 1) >= state.playerCount;
+    nextBtn.textContent = isLast ? '結果発表へ' : '次のプレイヤーへ';
+    showScreen('turnresult');
+  }
+
+  document.getElementById('nextTurnBtn').addEventListener('click', function(){
+    state.currentIndex++;
+    if(state.currentIndex >= state.playerCount){
+      showFinalResults();
+    } else {
+      beginTurn();
+    }
+  });
+
+  // ---------- 最終結果 ----------
+  function showFinalResults(){
+    var sorted = state.results.slice().sort(function(a,b){
+      return a.diffMs - b.diffMs;
+    });
+
+    var rankList = document.getElementById('rankList');
+    rankList.innerHTML = '';
+
+    var rankLabels = ['🥇','🥈','🥉','💣'];
+    sorted.forEach(function(r, i){
+      var item = document.createElement('div');
+      item.className = 'rank-item' + (i === 0 ? ' winner' : '');
+
+      var num = document.createElement('div');
+      num.className = 'rank-num';
+      num.textContent = rankLabels[i] || (i+1);
+
+      var info = document.createElement('div');
+      info.className = 'rank-info';
+      var nameEl = document.createElement('div');
+      nameEl.className = 'name';
+      nameEl.textContent = (i === 0 ? '👑 ' : '') + 'プレイヤー' + (r.index + 1);
+      var timeEl = document.createElement('div');
+      timeEl.className = 'time';
+      timeEl.textContent = formatSeconds(r.elapsedMs) + '秒';
+      info.appendChild(nameEl);
+      info.appendChild(timeEl);
+
+      var diffEl = document.createElement('div');
+      diffEl.className = 'rank-diff';
+      diffEl.textContent = '誤差 ' + formatSeconds(r.diffMs) + '秒';
+
+      item.appendChild(num);
+      item.appendChild(info);
+      item.appendChild(diffEl);
+      rankList.appendChild(item);
+    });
+
+    showScreen('final');
+  }
+
+  document.getElementById('replayBtn').addEventListener('click', function(){
+    state.playerCount = null;
+    state.currentIndex = 0;
+    state.results = [];
+    Array.prototype.forEach.call(countRow.children, function(c){
+      c.classList.remove('selected');
+    });
+    showScreen('title');
+  });
+
+  // ---------- 環境光の演出(装飾) ----------
+  (function ambientSparks(){
+    var app = document.getElementById('app');
+    for(var i=0;i<10;i++){
+      var s = document.createElement('div');
+      s.className = 'spark';
+      var size = 2 + Math.random()*3;
+      s.style.width = size+'px';
+      s.style.height = size+'px';
+      s.style.left = (Math.random()*100)+'%';
+      s.style.top = (10 + Math.random()*70)+'%';
+      s.style.animationDelay = (Math.random()*5)+'s';
+      s.style.animationDuration = (4 + Math.random()*4)+'s';
+      app.appendChild(s);
+    }
+  })();
+
+})();
+</script>
+</body>
+</html>
